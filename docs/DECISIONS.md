@@ -1,5 +1,11 @@
 # Implementation decisions
 
+## M2 task storage and numbering
+
+The immutable project key and project-local task number form the display key. The caller passes its Prisma transaction to the allocator. Updating the active project's counter obtains a row lock until the caller commits or rolls back. Failed inserts therefore release their allocated number. The unique project/number index also protects writes outside the allocator. Composite foreign keys bind each task to its project's workspace and to a status in the same project.
+
+The allocator is internal persistence code. The task creation service in #58 must check current project permissions, status and assignee eligibility under the workspace lifecycle lock, then allocate, insert and record creation activity within one transaction. The #57 migration exposes no task route.
+
 ## M1 project screens and permission hints
 
 The workspace project collection returns the current actor’s `canCreate` flag alongside `data` and `pageInfo`. Project detail returns `canManage`, including the effect of archival. These additive fields share the API write policies. Each mutation rechecks current permissions under the workspace lock. The existing schema supports both reads.

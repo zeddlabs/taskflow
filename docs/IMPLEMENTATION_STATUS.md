@@ -1,5 +1,20 @@
 # Implementation status
 
+## M2 — Task Core
+
+[GitHub milestone](https://github.com/zeddlabs/taskflow/milestone/3). All eight M0 issues and all eleven M1 issues are closed. The owner merged the final M1 delivery in [PR #56](https://github.com/zeddlabs/taskflow/pull/56).
+
+- [#57 Persist tenant-scoped tasks and allocate project numbers atomically](https://github.com/zeddlabs/taskflow/issues/57) — IN_PROGRESS. Depends on #41, #42.
+- [#58 Create and read authorized tasks with creation activity](https://github.com/zeddlabs/taskflow/issues/58) — TODO. Depends on #57.
+- [#59 Apply conditional task edits and soft deletion with activity and audit](https://github.com/zeddlabs/taskflow/issues/59) — TODO. Depends on #58.
+- [#60 List and search visible project tasks with stable cursors](https://github.com/zeddlabs/taskflow/issues/60) — TODO. Depends on #58.
+- [#61 Implement task comments and task-scoped activity reads](https://github.com/zeddlabs/taskflow/issues/61) — TODO. Depends on #58, #59.
+- [#62 Build project task list, filters and task creation](https://github.com/zeddlabs/taskflow/issues/62) — TODO. Depends on #58, #60.
+- [#63 Build task detail, editing, conflict recovery and discussion](https://github.com/zeddlabs/taskflow/issues/63) — TODO. Depends on #59, #61, #62.
+- [#64 Verify the Task Core release gate across tenants and concurrent sessions](https://github.com/zeddlabs/taskflow/issues/64) — TODO. Depends on #63.
+
+Issue #57 adds the task table and a transaction-scoped allocator. On disposable PostgreSQL, twelve concurrent inserts committed numbers 1–12 in one project. A second project began at 1. After rejected inserts, the first project's next committed number was 13. All twelve database tests passed after applying the seven migrations and running the seed.
+
 ## M1 — Tenant Core
 
 [Milestone](https://github.com/zeddlabs/taskflow/milestone/2). The public authentication redesign [#33](https://github.com/zeddlabs/taskflow/issues/33) was merged in [#34](https://github.com/zeddlabs/taskflow/pull/34). All eight M0 issues are closed. The following order keeps each delivery independently reviewable.
@@ -16,7 +31,7 @@
 | [#42 Manage project lifecycle and project memberships](https://github.com/zeddlabs/taskflow/issues/42)                 | #38, #41     | [DONE](https://github.com/zeddlabs/taskflow/pull/53) |
 | [#43 Build workspace onboarding, switcher and settings](https://github.com/zeddlabs/taskflow/issues/43)                | #37          | [DONE](https://github.com/zeddlabs/taskflow/pull/54) |
 | [#44 Build member, ownership and invitation flows](https://github.com/zeddlabs/taskflow/issues/44)                     | #40, #43     | [DONE](https://github.com/zeddlabs/taskflow/pull/55) |
-| [#45 Build project directory, settings and access management](https://github.com/zeddlabs/taskflow/issues/45)          | #42, #43     | IN_PROGRESS                                          |
+| [#45 Build project directory, settings and access management](https://github.com/zeddlabs/taskflow/issues/45)          | #42, #43     | [DONE](https://github.com/zeddlabs/taskflow/pull/56) |
 
 Issue #35 provides two cookie-authenticated GET routes under `/api/v1/workspaces`. The collection accepts `limit` (1–100, default 25), `sort=id_asc` and an actor-bound cursor. Each summary contains id, name, slug and the caller's membership role. Lists exclude archived tenants. Unavailable details return 404. Both reads reuse the M0 tables. Membership and archive filters are evaluated in the database on every read.
 
