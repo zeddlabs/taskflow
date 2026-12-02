@@ -1,0 +1,71 @@
+.project-form select,
+.project-form textarea,
+.project-access select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--color-control-border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  color: var(--color-ink);
+  background: var(--color-panel);
+}
+.project-form textarea {
+  resize: vertical;
+}
+.ws-directory > .project-form {
+  border: 0;
+  padding: 0;
+  margin-top: 20px;
+}
+.ws-directory > .project-form legend {
+  font-size: 18px;
+}
+.project-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.project-detail .project-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  align-items: center;
+  color: var(--color-muted);
+  margin: 4px 0 14px;
+}
+.project-description {
+  white-space: pre-wrap;
+  max-width: 65ch;
+  margin: 12px 0;
+}
+.project-workflow {
+  display: flex;
+  list-style: decimal inside;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  padding-block: 10px;
+  border-top: 1px solid var(--color-line);
+}
+.project-workflow li::marker {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+.project-access .ws-links select {
+  width: auto;
+}
+.project-access .team-inputs {
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, auto);
+}
+@media (max-width: 540px) {
+  .project-dates,
+  .project-access .team-inputs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .project-workflow {
+    display: grid;
+    gap: 8px;
+  }
+}

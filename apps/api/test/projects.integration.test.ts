@@ -72,9 +72,10 @@ test("concurrent creation enforces tenant-local keys and initializes one manager
   const created = responses.find((r) => r.status === 201)!;
   const pid = created.body.id;
   expect(created.headers.location).toBe(detail(pid));
-  expect((await get(detail(pid), owner).expect(200)).body).toEqual(
-    created.body,
-  );
+  expect((await get(detail(pid), owner).expect(200)).body).toEqual({
+    ...created.body,
+    canManage: true,
+  });
   const statuses = await get(detail(pid) + "/statuses", owner).expect(200);
   expect(
     statuses.body.map((s: { category: string; sortOrder: number }) => [
@@ -135,6 +136,9 @@ test("project creation requires a current session, CSRF proof, a permitted role 
     .unset("X-CSRF-Token")
     .send({ name: "Project", key: "ENG" })
     .expect(403);
+  expect((await get(collection(wid), member).expect(200)).body.canCreate).toBe(
+    false,
+  );
   await create(wid, member, "ENG").expect(403);
   await create(wid, outsider, "ENG").expect(404);
   await request(base)
@@ -142,6 +146,12 @@ test("project creation requires a current session, CSRF proof, a permitted role 
     .set(headers(owner))
     .send({ allowMemberCreateProjects: true })
     .expect(200);
+  expect((await get(collection(wid), member).expect(200)).body.canCreate).toBe(
+    true,
+  );
+  expect((await get(collection(wid), guest).expect(200)).body.canCreate).toBe(
+    false,
+  );
   await create(wid, guest, "ENG").expect(403);
   await create(wid, member, "ENG", "PRIVATE").expect(201);
   for (const invalid of [
@@ -189,7 +199,9 @@ test("every read enforces private, guest, cross-tenant and current membership ru
   await grant(wid, privateId, guest);
   await grant(wid, visible, guest);
   await grant(wid, privateId, admin);
-  await get(detail(privateId), admin).expect(200);
+  expect((await get(detail(privateId), admin).expect(200)).body.canManage).toBe(
+    false,
+  );
   await get(detail(privateId) + "/statuses", guest).expect(200);
   const first = (
     await get(collection(wid), guest).query({ limit: 1 }).expect(200)

@@ -5,6 +5,34 @@ import {
 } from "@nestjs/common";
 import type { Prisma } from "../generated/prisma/client";
 import { lockWorkspaceForMember } from "../workspaces/workspace-policy";
+import type {
+  WorkspaceRole,
+  ProjectVisibility,
+  ProjectRole,
+} from "../generated/prisma/enums";
+
+export function canManageProject(
+  role: WorkspaceRole,
+  visibility: ProjectVisibility,
+  grant?: ProjectRole,
+) {
+  return (
+    role === "OWNER" ||
+    (role === "ADMIN" && visibility === "WORKSPACE") ||
+    (role !== "GUEST" && grant === "MANAGER")
+  );
+}
+
+export function canCreateProject(
+  role: WorkspaceRole,
+  allowMemberCreateProjects: boolean,
+) {
+  return (
+    role === "OWNER" ||
+    role === "ADMIN" ||
+    (role === "MEMBER" && allowMemberCreateProjects)
+  );
+}
 
 // All project and workspace membership writes acquire the same workspace lock.
 export async function authorizeProjectWrite(
@@ -32,10 +60,11 @@ export async function authorizeProjectWrite(
     },
   });
   if (!project) throw new NotFoundException();
-  const manages =
-    role === "OWNER" ||
-    (role === "ADMIN" && project.visibility === "WORKSPACE") ||
-    (role !== "GUEST" && project.members[0]?.role === "MANAGER");
+  const manages = canManageProject(
+    role,
+    project.visibility,
+    project.members[0]?.role,
+  );
   if (!manages) throw new ForbiddenException();
   if (project.archivedAt) throw new ConflictException();
   return project;

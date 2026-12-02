@@ -44,6 +44,7 @@ import {
   ProjectMemberProfile,
   UpdateProjectDto,
   ProjectPage,
+  ProjectDetail,
   ProjectStatusSummary,
   ProjectSummary,
 } from "./projects.dto";
@@ -143,7 +144,7 @@ export class ProjectsController {
 
   @Get("projects/:pid")
   @Header("Cache-Control", "no-store")
-  @ApiOkResponse({ type: ProjectSummary, headers: requestIdResponseHeaders })
+  @ApiOkResponse({ type: ProjectDetail, headers: requestIdResponseHeaders })
   async detail(@Req() req: Request, @Param("pid") pid: string) {
     return this.projects.detail(await this.actor(req), pid);
   }

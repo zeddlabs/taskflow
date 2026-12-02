@@ -137,7 +137,7 @@ export function acceptInvitation(actorId: string, token: string) {
   return sessionRequest(actorId, "/invitations/accept", "POST", { token });
 }
 
-async function sessionRequest(
+export async function sessionRequest(
   actorId: string,
   path: string,
   method: string,

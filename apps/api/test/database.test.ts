@@ -59,7 +59,10 @@ test("audit failure rolls back project edits, archive and grant changes", async 
   await assert.rejects(management.remove(actorId, project.id, actorId, bad), {
     code: "P2000",
   });
-  assert.deepEqual(await projects.detail(actorId, project.id), project);
+  assert.deepEqual(await projects.detail(actorId, project.id), {
+    ...project,
+    canManage: true,
+  });
   const grant = await db.projectMember.findUniqueOrThrow({
     where: { projectId_userId: { projectId: project.id, userId: actorId } },
   });

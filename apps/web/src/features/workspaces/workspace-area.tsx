@@ -3,6 +3,8 @@
 import "./workspaces.css";
 
 import Link from "next/link";
+import { ProjectDirectory } from "../projects/project-directory";
+import { ProjectDetail } from "../projects/project-detail";
 import { WorkspaceSwitch } from "./workspace-switch";
 import { WorkspaceMembers } from "./workspace-members";
 import { readDirectory } from "./workspace-directory";
@@ -104,11 +106,13 @@ const roleName = (role: Workspace["myRole"]) =>
 export function WorkspaceArea({
   actorId,
   slug,
+  projectId,
   view,
 }: {
   actorId: string;
   slug?: string;
-  view: "create" | "workspace" | "settings" | "members";
+  projectId?: string;
+  view: "create" | "workspace" | "settings" | "members" | "project";
 }) {
   if (view === "create")
     return (
@@ -122,6 +126,7 @@ export function WorkspaceArea({
     <WorkspaceRoute
       actorId={actorId}
       slug={slug!}
+      projectId={projectId}
       settings={view === "settings"}
       members={view === "members"}
     />
@@ -140,11 +145,13 @@ function WorkspaceRoute({
   slug,
   settings,
   members,
+  projectId,
 }: {
   actorId: string;
   slug: string;
   settings: boolean;
   members: boolean;
+  projectId?: string;
 }) {
   const notice = useWorkspaceNotice(actorId);
   const directory = useDirectory(actorId);
@@ -201,6 +208,17 @@ function WorkspaceRoute({
       </>
     );
   const w = query.data;
+  if (projectId)
+    return (
+      <ProjectDetail
+        key={projectId}
+        actorId={actorId}
+        workspace={w}
+        id={projectId}
+        notice={notice}
+        back={workspaceUrl(w.slug) + "#projects"}
+      />
+    );
   const memberLink = w.myRole !== "GUEST" && (
     <Link
       className="ws-action"
@@ -271,6 +289,7 @@ function WorkspaceRoute({
               </div>
             </dl>
           </div>
+          <ProjectDirectory key={w.id} actorId={actorId} workspace={w} />
           {directory.data.length > 1 && (
             <WorkspaceSwitch key={w.id} active={w} rows={directory.data} />
           )}

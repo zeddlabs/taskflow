@@ -51,7 +51,9 @@ test("onboard from Overview, switch tenants, edit settings and recover an archiv
   await expect(
     page.getByRole("heading", { name: "Northline Studio" }),
   ).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("Workspace created.");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Workspace created." }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Create workspace" }).click();
   await name.fill("Northline Studio");
   await address.fill(slug);
