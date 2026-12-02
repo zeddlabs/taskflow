@@ -16,6 +16,7 @@ enum WorkspaceRole {
 }
 
 model User {
+  taskActivities    TaskActivity[]
   reportedTasks     Task[]                      @relation("TaskReporter")
   assignedTasks     Task[]                      @relation("TaskAssignee")
   id                String                      @id @default(cuid())
@@ -77,6 +78,7 @@ model RefreshToken {
 }
 
 model Workspace {
+  taskActivities            TaskActivity[]
   tasks                     Task[]
   id                        String                @id @default(cuid())
   name                      String                @db.VarChar(150)
@@ -223,30 +225,31 @@ enum TaskPriority {
 }
 
 model Task {
-  id          String        @id @default(cuid())
+  activities  TaskActivity[]
+  id          String         @id @default(cuid())
   workspaceId String
   projectId   String
   statusId    String
   number      Int
-  title       String        @db.VarChar(250)
-  description String?       @db.Text
-  priority    TaskPriority  @default(MEDIUM)
+  title       String         @db.VarChar(250)
+  description String?        @db.Text
+  priority    TaskPriority   @default(MEDIUM)
   reporterId  String
   assigneeId  String?
   startDate   DateTime?
   dueDate     DateTime?
-  sortKey     Decimal       @default(0) @db.Decimal(30, 15)
-  version     Int           @default(1)
+  sortKey     Decimal        @default(0) @db.Decimal(30, 15)
+  version     Int            @default(1)
   completedAt DateTime?
   archivedAt  DateTime?
   deletedAt   DateTime?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  project     Project       @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
-  status      ProjectStatus @relation(fields: [projectId, statusId], references: [projectId, id], onDelete: NoAction)
-  reporter    User          @relation("TaskReporter", fields: [reporterId], references: [id])
-  assignee    User?         @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project     Project        @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
+  status      ProjectStatus  @relation(fields: [projectId, statusId], references: [projectId, id], onDelete: NoAction)
+  reporter    User           @relation("TaskReporter", fields: [reporterId], references: [id])
+  assignee    User?          @relation("TaskAssignee", fields: [assigneeId], references: [id])
 
   @@unique([workspaceId, id])
   @@unique([projectId, number])
@@ -254,6 +257,22 @@ model Task {
   @@index([workspaceId, assigneeId, dueDate])
   @@index([workspaceId, updatedAt, id])
   @@map("tasks")
+}
+
+model TaskActivity {
+  id          String    @id @default(cuid())
+  workspaceId String
+  taskId      String
+  actorId     String?
+  action      String    @db.VarChar(100)
+  change      Json
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  task        Task      @relation(fields: [workspaceId, taskId], references: [workspaceId, id], onDelete: Cascade)
+  actor       User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([taskId, createdAt, id])
+  @@map("task_activities")
 }
 
 model AuditLog {
