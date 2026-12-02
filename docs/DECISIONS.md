@@ -1,5 +1,13 @@
 # Implementation decisions
 
+## M2 task creation and reads
+
+POST /api/v1/projects/:pid/tasks resolves the reporter from the session. Under the existing workspace lifecycle lock it rechecks active access, the chosen project status and the optional assignee's visibility. Workspace owners and workspace-visible project admins keep their management capability. An explicit contributor can create tasks, including an invited guest. Ordinary workspace members have contributor access to workspace-visible projects unless an explicit viewer grant limits them. Private projects require an explicit grant for non-owners.
+
+Omitting status selects the first BACKLOG status in project order. Initial sort keys use project-local number × 1024. Creating in DONE sets the completion time. The counter, task and CREATED activity commit together. The event contains the actor and resource identifiers with an empty change object. Routine creation is task activity; workspace security audit records remain reserved for sensitive actions per TDD §8.7.
+
+GET /api/v1/tasks/:tid resolves visibility in the task query. Archived projects permit authorized reads. Deleted tasks and inaccessible resources return 404. Create and detail return a quoted version ETag and no-store cache policy.
+
 ## M2 task storage and numbering
 
 The immutable project key and project-local task number form the display key. The caller passes its Prisma transaction to the allocator. Updating the active project's counter obtains a row lock until the caller commits or rolls back. Failed inserts therefore release their allocated number. The unique project/number index also protects writes outside the allocator. Composite foreign keys bind each task to its project's workspace and to a status in the same project.
