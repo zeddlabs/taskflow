@@ -113,7 +113,12 @@ export class ProjectSummary {
   archivedAt!: Date | null;
 }
 
+export class ProjectDetail extends ProjectSummary {
+  @ApiProperty() canManage!: boolean;
+}
+
 export class ProjectPage {
+  @ApiProperty() canCreate!: boolean;
   @ApiProperty({ type: [ProjectSummary] }) data!: ProjectSummary[];
   @ApiProperty({ type: WorkspacePageInfo }) pageInfo!: WorkspacePageInfo;
 }

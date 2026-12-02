@@ -45,11 +45,13 @@ export type View =
   | "create"
   | "workspace"
   | "settings"
-  | "members";
+  | "members"
+  | "project";
 type ShellProps = {
   view: View;
   initialProfile?: Profile;
   slug?: string;
+  projectId?: string;
   snapshot?: WorkspaceSnapshot;
 };
 
@@ -133,7 +135,8 @@ function Sidebar({
               (key === "workspace" &&
                 (view === "create" ||
                   view === "settings" ||
-                  view === "members"))
+                  view === "members" ||
+                  view === "project"))
                 ? "page"
                 : undefined
             }
@@ -153,7 +156,7 @@ function Sidebar({
     </>
   );
 }
-function Shell({ view, initialProfile, slug }: ShellProps) {
+function Shell({ view, initialProfile, slug, projectId }: ShellProps) {
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ["session", "me"],
@@ -234,6 +237,7 @@ function Shell({ view, initialProfile, slug }: ShellProps) {
     create: "Create workspace",
     workspace: "Overview",
     members: "Members",
+    project: "Project",
     settings: "Settings",
   }[view];
   const info = (
@@ -373,9 +377,10 @@ function Shell({ view, initialProfile, slug }: ShellProps) {
             </>
           ) : (
             <WorkspaceArea
-              key={[profile.id, view, slug].join("/")}
+              key={[profile.id, view, slug, projectId].join("/")}
               actorId={profile.id}
               slug={slug}
+              projectId={projectId}
               view={view}
             />
           )}

@@ -10,9 +10,11 @@ import {
 export async function ProtectedPage({
   view,
   slug,
+  projectId,
 }: {
   view: import("../shell/protected-shell").View;
   slug?: string;
+  projectId?: string;
 }) {
   const access = (await cookies()).get("access_token");
   let profile: Profile | undefined;
@@ -53,11 +55,12 @@ export async function ProtectedPage({
   }
   return (
     <ProtectedShell
-      key={[profile?.id, view, slug].join("/")}
+      key={[profile?.id, view, slug, projectId].join("/")}
       view={view}
       initialProfile={profile}
       snapshot={snapshot}
       slug={slug}
+      projectId={projectId}
     />
   );
 }

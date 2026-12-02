@@ -217,6 +217,8 @@ The layered TaskFlow mark sits in a 32px violet tile with 9px corners on public 
 
 - **Member management.** Place the member directory and the inline invite form above Pending invitations. Pair each name with its role. Keep secondary controls in an expandable row and identify the target in removal, revocation and ownership confirmations. Give Cancel the initial focus. On Account, place the masked invitation entry after email verification.
 
+- **Projects.** List the project name, permanent key and visibility together. On detail, keep the ordered workflow separate from the explicit member roster. Describe the selected visibility next to its control. Put archive confirmation inside project settings and focus Keep project first.
+
 ## Do's and Don'ts
 
 - Do give password hints and errors space below their field.

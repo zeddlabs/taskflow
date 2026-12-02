@@ -1,38 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
-import { randomUUID, createHash } from "node:crypto";
-import { readFile, unlink } from "node:fs/promises";
-import { join } from "node:path";
+import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { expectControlContrast } from "./contrast";
-
-async function register(page: Page, name: string, email: string) {
-  await page.getByLabel("Full name").fill(name);
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(randomUUID());
-  await page.getByRole("button", { name: "Create account" }).click();
-}
-async function mail(email: string, invitation = false) {
-  const filename = join(
-    process.env.TASKFLOW_TEST_MAILBOX!,
-    (invitation ? "invite-" : "") +
-      createHash("sha256").update(email).digest("hex"),
-  );
-  await expect
-    .poll(async () =>
-      readFile(filename, "utf8").then(
-        () => true,
-        () => false,
-      ),
-    )
-    .toBe(true);
-  const text = await readFile(filename, "utf8");
-  await unlink(filename);
-  return text;
-}
-function token(message: string) {
-  const value = /Invitation token: ([A-Za-z0-9_-]{43})/.exec(message)?.[1];
-  if (!value) throw new Error("Expected a token in the test mailbox");
-  return value;
-}
+import { register, mail, token } from "./invitation-fixture";
 
 test("two users verify, join, manage roles, transfer ownership and lose stale access", async ({
   page,

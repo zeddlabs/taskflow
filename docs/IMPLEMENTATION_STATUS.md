@@ -15,8 +15,8 @@
 | [#41 Create and read visibility-scoped projects with default statuses](https://github.com/zeddlabs/taskflow/issues/41) | #37          | [DONE](https://github.com/zeddlabs/taskflow/pull/52) |
 | [#42 Manage project lifecycle and project memberships](https://github.com/zeddlabs/taskflow/issues/42)                 | #38, #41     | [DONE](https://github.com/zeddlabs/taskflow/pull/53) |
 | [#43 Build workspace onboarding, switcher and settings](https://github.com/zeddlabs/taskflow/issues/43)                | #37          | [DONE](https://github.com/zeddlabs/taskflow/pull/54) |
-| [#44 Build member, ownership and invitation flows](https://github.com/zeddlabs/taskflow/issues/44)                     | #40, #43     | IN_PROGRESS                                          |
-| [#45 Build project directory, settings and access management](https://github.com/zeddlabs/taskflow/issues/45)          | #42, #43     | TODO                                                 |
+| [#44 Build member, ownership and invitation flows](https://github.com/zeddlabs/taskflow/issues/44)                     | #40, #43     | [DONE](https://github.com/zeddlabs/taskflow/pull/55) |
+| [#45 Build project directory, settings and access management](https://github.com/zeddlabs/taskflow/issues/45)          | #42, #43     | IN_PROGRESS                                          |
 
 Issue #35 provides two cookie-authenticated GET routes under `/api/v1/workspaces`. The collection accepts `limit` (1–100, default 25), `sort=id_asc` and an actor-bound cursor. Each summary contains id, name, slug and the caller's membership role. Lists exclude archived tenants. Unavailable details return 404. Both reads reuse the M0 tables. Membership and archive filters are evaluated in the database on every read.
 
@@ -45,6 +45,10 @@ Issue #43 adds workspace onboarding from Overview, a tenant switcher, workspace 
 Issue #44 connects the Members page to membership, ownership and invitation operations. Managers can review pending invitations below the roster. Invited users return to Account after authentication, verify their email and paste the token there. The database schema and API contracts are unchanged.
 
 Local validation passed API and web lint, typecheck, production builds and smoke tests, eight HTTP contract tests, eleven PostgreSQL tests, thirty-three API integration tests and fourteen Chromium tests. The two-user browser test covers token rotation, role changes, ownership transfer, removal and stale access. Review the invitation form at [desktop](review/issue-44/members-1360.png), [tablet](review/issue-44/members-768.png) and [phone](review/issue-44/members-320.png) widths.
+
+Issue #45 connects each workspace to its visible projects. Project detail shows the workflow and explicit roles. Managers can edit settings, archive a project, and grant or revoke access. Review evidence includes [desktop](review/issue-45/project-1360.png), [tablet](review/issue-45/project-768.png) and [phone](review/issue-45/project-320.png) captures.
+
+Local verification for #45 passed API and web lint, typecheck and production builds, two smoke tests, eight HTTP contract tests, eleven database tests, thirty-three integration tests and fifteen Chromium tests. Prisma validated and applied all six migrations to disposable PostgreSQL. The browser suite exercises workspace switching, private access grants, role changes, revocation, archival and keyboard focus. The [workspace Overview](review/issue-45/workspace-projects.png) includes the project directory.
 
 ## Foundation and post-M0 history
 

@@ -1,5 +1,11 @@
 # Implementation decisions
 
+## M1 project screens and permission hints
+
+The workspace project collection returns the current actor’s `canCreate` flag alongside `data` and `pageInfo`. Project detail returns `canManage`, including the effect of archival. These additive fields share the API write policies. Each mutation rechecks current permissions under the workspace lock. The existing schema supports both reads.
+
+The project screen checks the returned workspace ID against the active workspace before displaying detail or requesting statuses and members. Query keys include actor and workspace. Project settings PATCH requests contain only edited fields so saving a date from an older tab preserves concurrent changes to visibility. Archival removes the active directory entry while the authorized direct URL retains read-only history.
+
 ## M1 workspace members and invitation acceptance
 
 The Members route resolves the slug through the current actor's workspace directory. Its member and pending invitation queries are keyed by actor, workspace ID and resource. Role edits, removal, ownership transfer and invitation writes refresh the membership and workspace data. The API remains authoritative when a displayed role has changed. A member can read the directory, a guest sees restricted access, and invitation metadata is requested only for owners and admins.

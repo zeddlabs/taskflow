@@ -14,9 +14,14 @@ import {
 } from "../workspaces/directory-cursor";
 import { authorizeWorkspaceWrite } from "../workspaces/workspace-policy";
 import { WorkspaceListQuery } from "../workspaces/workspaces.dto";
-import { readableProjects } from "./project-policy";
+import {
+  canCreateProject,
+  canManageProject,
+  readableProjects,
+} from "./project-policy";
 import {
   CreateProjectDto,
+  ProjectDetail,
   ProjectPage,
   ProjectSummary,
   ProjectStatusSummary,
@@ -67,7 +72,7 @@ export class ProjectsService {
           where: { id: workspaceId },
           select: { allowMemberCreateProjects: true },
         });
-        if (!workspace.allowMemberCreateProjects)
+        if (!canCreateProject(role, workspace.allowMemberCreateProjects))
           throw new ForbiddenException();
       }
       const project = await tx.project
@@ -129,6 +134,8 @@ export class ProjectsService {
         members: { some: { userId } },
       },
       select: {
+        allowMemberCreateProjects: true,
+        members: { where: { userId }, select: { role: true } },
         projects: {
           where: {
             ...readableProjects(userId),
@@ -141,11 +148,15 @@ export class ProjectsService {
         },
       },
     });
-    if (!workspace) throw new NotFoundException();
+    if (!workspace?.members[0]) throw new NotFoundException();
     const data = workspace.projects.slice(0, query.limit);
     const hasNextPage = workspace.projects.length > query.limit;
     return {
       data,
+      canCreate: canCreateProject(
+        workspace.members[0].role,
+        workspace.allowMemberCreateProjects,
+      ),
       pageInfo: {
         hasNextPage,
         nextCursor: hasNextPage
@@ -155,13 +166,30 @@ export class ProjectsService {
     };
   }
 
-  async detail(userId: string, id: string): Promise<ProjectSummary> {
+  async detail(userId: string, id: string): Promise<ProjectDetail> {
     const project = await this.db.project.findFirst({
       where: { id, ...readableProjects(userId) },
-      select: projectSummarySelect,
+      select: {
+        ...projectSummarySelect,
+        workspace: {
+          select: { members: { where: { userId }, select: { role: true } } },
+        },
+        members: { where: { userId }, select: { role: true } },
+      },
     });
-    if (!project) throw new NotFoundException();
-    return project;
+    if (!project || !project.workspace.members[0])
+      throw new NotFoundException();
+    const { workspace, members, ...summary } = project;
+    return {
+      ...summary,
+      canManage:
+        !project.archivedAt &&
+        canManageProject(
+          workspace.members[0].role,
+          project.visibility,
+          members[0]?.role,
+        ),
+    };
   }
 
   async statuses(userId: string, id: string): Promise<ProjectStatusSummary[]> {
