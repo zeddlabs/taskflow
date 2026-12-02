@@ -1,3 +1,4 @@
+import { allocateTaskNumber } from "../src/tasks/task-number";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { after, test } from "node:test";
@@ -22,6 +23,91 @@ const config = {
   secure: true,
 };
 const service = new WorkspacesService(db, config);
+
+test("project counters serialize concurrent tasks and roll back rejected inserts", async (t) => {
+  const workspace = await db.workspace.findUniqueOrThrow({
+    where: { slug: "acme-studio" },
+    include: { members: { where: { role: "OWNER" } } },
+  });
+  const other = await db.workspace.findFirstOrThrow({
+    where: { id: { not: workspace.id } },
+  });
+  const reporterId = workspace.members[0].userId;
+  async function fixture() {
+    const project = await db.project.create({
+      data: {
+        workspaceId: workspace.id,
+        key: randomUUID().slice(0, 8).toUpperCase(),
+        name: "Number allocation",
+        statuses: {
+          create: { name: "Backlog", category: "BACKLOG", sortOrder: 1 },
+        },
+      },
+      include: { statuses: true },
+    });
+    t.after(() =>
+      db.project.delete({ where: { id: project.id } }).then(() => undefined),
+    );
+    return project;
+  }
+  const first = await fixture();
+  const second = await fixture();
+  function insert(
+    project: typeof first,
+    overrides: Partial<Prisma.TaskUncheckedCreateInput> = {},
+  ) {
+    return db.$transaction(
+      async (tx) => {
+        const allocation = await allocateTaskNumber(
+          tx,
+          workspace.id,
+          project.id,
+        );
+        await tx.task.create({
+          data: {
+            workspaceId: workspace.id,
+            projectId: project.id,
+            statusId: project.statuses[0].id,
+            reporterId,
+            title: "Research",
+            number: allocation.number,
+            ...overrides,
+          },
+        });
+        return allocation;
+      },
+      { maxWait: 30000, timeout: 30000 },
+    );
+  }
+  const results = await Promise.all(
+    Array.from({ length: 12 }, () => insert(first)),
+  );
+  assert.deepEqual(
+    results.map((r) => r.number).sort((a, b) => a - b),
+    Array.from({ length: 12 }, (_, i) => i + 1),
+  );
+  for (const result of results)
+    assert.equal(result.key, first.key + "-" + result.number);
+  assert.equal(await db.task.count({ where: { projectId: first.id } }), 12);
+  assert.equal((await insert(second)).number, 1);
+  for (const [overrides, code] of [
+    [{ number: 1 }, "P2002"],
+    [{ workspaceId: other.id }, "P2003"],
+    [{ statusId: second.statuses[0].id }, "P2003"],
+  ] as const)
+    await assert.rejects(insert(first, overrides), { code });
+  await assert.rejects(insert(first, { version: 0 }), /tasks_version_positive/);
+  await assert.rejects(insert(first, { number: 0 }), /tasks_number_positive/);
+  await assert.rejects(
+    insert(first, {
+      startDate: new Date("2027-01-02"),
+      dueDate: new Date("2027-01-01"),
+    }),
+    /tasks_date_order/,
+  );
+  assert.equal((await insert(first)).number, 13);
+  assert.equal(await db.task.count({ where: { projectId: first.id } }), 13);
+});
 
 test("audit failure rolls back project edits, archive and grant changes", async (t) => {
   const workspace = await db.workspace.findUniqueOrThrow({
