@@ -5,8 +5,8 @@
 [GitHub milestone](https://github.com/zeddlabs/taskflow/milestone/3). All eight M0 issues and all eleven M1 issues are closed. The owner merged the final M1 delivery in [PR #56](https://github.com/zeddlabs/taskflow/pull/56).
 
 - [#57 Persist tenant-scoped tasks and allocate project numbers atomically](https://github.com/zeddlabs/taskflow/issues/57) — [DONE](https://github.com/zeddlabs/taskflow/pull/65). Depends on #41, #42.
-- [#58 Create and read authorized tasks with creation activity](https://github.com/zeddlabs/taskflow/issues/58) — IN_PROGRESS. Depends on #57.
-- [#59 Apply conditional task edits and soft deletion with activity and audit](https://github.com/zeddlabs/taskflow/issues/59) — TODO. Depends on #58.
+- [#58 Create and read authorized tasks with creation activity](https://github.com/zeddlabs/taskflow/issues/58) — [DONE](https://github.com/zeddlabs/taskflow/pull/66). Depends on #57.
+- [#59 Apply conditional task edits and soft deletion with activity and audit](https://github.com/zeddlabs/taskflow/issues/59) — IN_PROGRESS. Depends on #58.
 - [#60 List and search visible project tasks with stable cursors](https://github.com/zeddlabs/taskflow/issues/60) — TODO. Depends on #58.
 - [#61 Implement task comments and task-scoped activity reads](https://github.com/zeddlabs/taskflow/issues/61) — TODO. Depends on #58, #59.
 - [#62 Build project task list, filters and task creation](https://github.com/zeddlabs/taskflow/issues/62) — TODO. Depends on #58, #60.
@@ -18,6 +18,8 @@ Issue #57 adds the task table and a transaction-scoped allocator. On disposable 
 Issue #58 adds project-scoped creation and authorized task detail reads. Creation stores the task and its CREATED activity with its number allocation. Both responses expose the current version through a quoted ETag. Conditional updates belong to #59.
 
 Local checks for #58 passed eight migrations and seed, API lint/typecheck/build, smoke and eight HTTP contracts, twelve database tests, thirty-seven API integration tests, the web production build and fifteen Chromium regressions. Six concurrent authenticated creates committed distinct numbers and matching events. A rejected activity insert rolled back both the task and the counter.
+
+Issue #59 adds conditional PATCH and DELETE on `/api/v1/tasks/:tid`. Send the quoted version from the last ETag in `If-Match`. A missing header returns 428. A stale version returns 412 with `TASK_VERSION_CONFLICT`. On success, PATCH returns the updated task and DELETE returns 204. Both return the new ETag. Task edits and their activity commit together. Project managers can soft-delete a task, which also records the request ID in the audit log and hides the task from subsequent reads.
 
 ## M1 — Tenant Core
 
