@@ -55,6 +55,37 @@ test("the built API exposes process liveness under /api/v1", async (t) => {
         "#/components/schemas/ProblemDetails",
       );
   }
+  for (const [path, method, status, schema] of [
+    ["/api/v1/tasks/{tid}/comments", "get", "200", "CommentPage"],
+    ["/api/v1/tasks/{tid}/activities", "get", "200", "ActivityPage"],
+    ["/api/v1/tasks/{tid}/comments", "post", "201", "TaskCommentView"],
+    ["/api/v1/comments/{cid}", "patch", "200", "TaskCommentView"],
+    ["/api/v1/comments/{cid}", "delete", "204", null],
+  ]) {
+    const operation = paths[path][method];
+    assert.deepEqual(operation.security, [{ cookie: [] }]);
+    assert.ok(operation.responses["404"]);
+    assert.ok(operation.responses[status]);
+    if (schema)
+      assert.equal(
+        operation.responses[status].content["application/json"].schema.$ref,
+        "#/components/schemas/" + schema,
+      );
+    if (method === "get")
+      assert.deepEqual(
+        operation.parameters
+          .filter((p) => p.in === "query")
+          .map((p) => p.name)
+          .sort(),
+        ["cursor", "limit"],
+      );
+    else
+      assert.ok(
+        operation.parameters.some(
+          (p) => p.name === "X-CSRF-Token" && p.required,
+        ),
+      );
+  }
   const taskList = paths["/api/v1/projects/{pid}/tasks"].get;
   assert.deepEqual(taskList.security, [{ cookie: [] }]);
   assert.equal(

@@ -7,8 +7,8 @@
 - [#57 Persist tenant-scoped tasks and allocate project numbers atomically](https://github.com/zeddlabs/taskflow/issues/57) — [DONE](https://github.com/zeddlabs/taskflow/pull/65). Depends on #41, #42.
 - [#58 Create and read authorized tasks with creation activity](https://github.com/zeddlabs/taskflow/issues/58) — [DONE](https://github.com/zeddlabs/taskflow/pull/66). Depends on #57.
 - [#59 Apply conditional task edits and soft deletion with activity and audit](https://github.com/zeddlabs/taskflow/issues/59) — [DONE](https://github.com/zeddlabs/taskflow/pull/67). Depends on #58.
-- [#60 List and search visible project tasks with stable cursors](https://github.com/zeddlabs/taskflow/issues/60) — IN_PROGRESS. Depends on #58.
-- [#61 Implement task comments and task-scoped activity reads](https://github.com/zeddlabs/taskflow/issues/61) — TODO. Depends on #58, #59.
+- [#60 List and search visible project tasks with stable cursors](https://github.com/zeddlabs/taskflow/issues/60) — [DONE](https://github.com/zeddlabs/taskflow/pull/68). Depends on #58.
+- [#61 Implement task comments and task-scoped activity reads](https://github.com/zeddlabs/taskflow/issues/61) — IN_PROGRESS. Depends on #58, #59.
 - [#62 Build project task list, filters and task creation](https://github.com/zeddlabs/taskflow/issues/62) — TODO. Depends on #58, #60.
 - [#63 Build task detail, editing, conflict recovery and discussion](https://github.com/zeddlabs/taskflow/issues/63) — TODO. Depends on #59, #61, #62.
 - [#64 Verify the Task Core release gate across tenants and concurrent sessions](https://github.com/zeddlabs/taskflow/issues/64) — TODO. Depends on #63.
@@ -24,6 +24,8 @@ Issue #59 adds conditional PATCH and DELETE on `/api/v1/tasks/:tid`. Send the qu
 Issue #60 exposes `GET /api/v1/projects/:pid/tasks`. Use `q` for a case-insensitive literal title substring or an exact task key. Combine `statusId`, `priority`, `assigneeId`, and inclusive `dueFrom` / `dueTo` timestamps with explicit time zones. The default order is `updatedAt_desc`; both `updatedAt` and `number` accept `_asc` and `_desc`. Pages contain up to `limit` active tasks (default 25, maximum 100) plus `pageInfo`. Pass `nextCursor` as `cursor` with the same filters and order. Each page reads current authorized data. Edits between requests can move a task in update-time order.
 
 On disposable PostgreSQL with 5,000 synthetic tasks, `EXPLAIN (ANALYZE, BUFFERS)` used the new project/update-time/ID index for the default first page. It returned 26 rows (25 plus lookahead) with five shared buffer hits.
+
+Issue #61 adds plain-text task discussion. Project readers can page through `GET /tasks/:tid/comments` and `GET /tasks/:tid/activities` under `/api/v1`, oldest first by creation time and ID. Both accept `limit` (default 25, maximum 100) and a signed `cursor`. Contributors can post `{ "content": "..." }` to the comments collection. Only authors who retain contribution permission can PATCH or DELETE `/comments/:cid`. Deleted comments disappear from the collection. A comment mutation and its activity commit together. Edits and deletions also write a separate audit record. Task versions track task field changes independently of discussion.
 
 ## M1 — Tenant Core
 
