@@ -16,6 +16,7 @@ enum WorkspaceRole {
 }
 
 model User {
+  comments          TaskComment[]
   taskActivities    TaskActivity[]
   reportedTasks     Task[]                      @relation("TaskReporter")
   assignedTasks     Task[]                      @relation("TaskAssignee")
@@ -78,6 +79,7 @@ model RefreshToken {
 }
 
 model Workspace {
+  comments                  TaskComment[]
   taskActivities            TaskActivity[]
   tasks                     Task[]
   id                        String                @id @default(cuid())
@@ -225,6 +227,7 @@ enum TaskPriority {
 }
 
 model Task {
+  comments    TaskComment[]
   activities  TaskActivity[]
   id          String         @id @default(cuid())
   workspaceId String
@@ -258,6 +261,24 @@ model Task {
   @@index([workspaceId, assigneeId, dueDate])
   @@index([workspaceId, updatedAt, id])
   @@map("tasks")
+}
+
+model TaskComment {
+  id          String    @id @default(cuid())
+  workspaceId String
+  taskId      String
+  authorId    String
+  content     String    @db.Text
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  editedAt    DateTime?
+  deletedAt   DateTime?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  task        Task      @relation(fields: [workspaceId, taskId], references: [workspaceId, id], onDelete: Cascade)
+  author      User      @relation(fields: [authorId], references: [id])
+
+  @@index([taskId, createdAt, id])
+  @@map("task_comments")
 }
 
 model TaskActivity {

@@ -39,6 +39,27 @@ import { CreateTaskDto, UpdateTaskDto, TaskDetail } from "./tasks.dto";
 import { requestIdHeader } from "../http/request-log";
 import { TaskListService } from "./task-list.service";
 import { TaskListQuery, TaskPage } from "./task-list.dto";
+import { TaskDiscussionService } from "./task-discussion.service";
+import {
+  ActivityPage,
+  CommentPage,
+  TaskCommentView,
+  CommentInput,
+  DiscussionQuery,
+} from "./task-discussion.dto";
+function CommentWrite() {
+  return applyDecorators(
+    UseGuards(AuthWriteGuard),
+    ApiHeader({ name: csrfHeader, required: true }),
+    ApiForbiddenResponse(
+      problemResponse(
+        "Project contribution permission, ownership for existing comments, and session proof required.",
+      ),
+    ),
+    ApiConflictResponse(problemResponse("Task or project is archived.")),
+    ApiTooManyRequestsResponse(problemResponse("Rate limit reached.")),
+  );
+}
 const headers = {
   ...requestIdResponseHeaders,
   ETag: { description: "Quoted task version", schema: { type: "string" } },
@@ -75,6 +96,7 @@ function ConditionalWrite() {
 @Controller()
 export class TasksController {
   constructor(
+    private readonly discussion: TaskDiscussionService,
     private readonly tasks: TasksService,
     private readonly taskList: TaskListService,
     private readonly auth: AuthService,
@@ -98,6 +120,75 @@ export class TasksController {
     @Query() query: TaskListQuery,
   ) {
     return this.taskList.list(await this.actor(req), pid, query);
+  }
+  @Get("tasks/:tid/comments")
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({ type: CommentPage })
+  @ApiBadRequestResponse(problemResponse("Invalid page limit or cursor."))
+  async comments(
+    @Req() req: Request,
+    @Param("tid") id: string,
+    @Query() query: DiscussionQuery,
+  ) {
+    return this.discussion.page(await this.actor(req), id, "comments", query);
+  }
+  @Get("tasks/:tid/activities")
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({ type: ActivityPage })
+  @ApiBadRequestResponse(problemResponse("Invalid page limit or cursor."))
+  async activities(
+    @Req() req: Request,
+    @Param("tid") id: string,
+    @Query() query: DiscussionQuery,
+  ) {
+    return this.discussion.page(await this.actor(req), id, "activities", query);
+  }
+  @Post("tasks/:tid/comments")
+  @Header("Cache-Control", "no-store")
+  @CommentWrite()
+  @ApiCreatedResponse({ type: TaskCommentView })
+  @ApiBadRequestResponse(problemResponse("Invalid comment content."))
+  async addComment(
+    @Req() req: Request,
+    @Param("tid") id: string,
+    @Body() dto: CommentInput,
+  ) {
+    return this.discussion.create(await this.actor(req), id, dto.content);
+  }
+  @Patch("comments/:cid")
+  @Header("Cache-Control", "no-store")
+  @CommentWrite()
+  @ApiOkResponse({ type: TaskCommentView })
+  @ApiBadRequestResponse(problemResponse("Invalid comment content."))
+  async editComment(
+    @Req() req: Request,
+    @Param("cid") id: string,
+    @Body() dto: CommentInput,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.discussion.change(
+      await this.actor(req),
+      id,
+      dto.content,
+      String(res.getHeader(requestIdHeader)),
+    );
+  }
+  @Delete("comments/:cid")
+  @Header("Cache-Control", "no-store")
+  @CommentWrite()
+  @HttpCode(204)
+  @ApiResponse({ status: 204, description: "Comment soft-deleted." })
+  async deleteComment(
+    @Req() req: Request,
+    @Param("cid") id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.discussion.change(
+      await this.actor(req),
+      id,
+      null,
+      String(res.getHeader(requestIdHeader)),
+    );
   }
   @Post("projects/:pid/tasks")
   @UseGuards(AuthWriteGuard)
