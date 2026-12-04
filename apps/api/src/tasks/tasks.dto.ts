@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
 import {
   IsString,
@@ -44,6 +44,10 @@ export class CreateTaskDto {
   @IsDateString({ strict: true })
   dueDate?: string;
 }
+export class UpdateTaskDto extends PartialType(CreateTaskDto, {
+  skipNullProperties: false,
+}) {}
+
 export class TaskDetail {
   @ApiProperty() id!: string;
   @ApiProperty() workspaceId!: string;

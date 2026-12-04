@@ -39,7 +39,7 @@ export async function authorizeProjectWrite(
   tx: Prisma.TransactionClient,
   actorId: string,
   projectId: string,
-  action: "manage" | "createTask" = "manage",
+  action: "manage" | "writeTask" = "manage",
 ) {
   const where = { id: projectId, ...readableProjects(actorId) };
   const scope = await tx.project.findFirst({
@@ -70,7 +70,7 @@ export async function authorizeProjectWrite(
   const contributes =
     grant === "CONTRIBUTOR" ||
     (role === "MEMBER" && !grant && project.visibility === "WORKSPACE");
-  if (!manages && !(action === "createTask" && contributes))
+  if (!manages && !(action === "writeTask" && contributes))
     throw new ForbiddenException();
   if (project.archivedAt) throw new ConflictException();
   return project;

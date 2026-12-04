@@ -28,6 +28,11 @@ export class ProblemDetails {
 }
 
 export class InvalidDtoException extends BadRequestException {}
+export class TaskVersionConflict extends HttpException {
+  constructor() {
+    super("Task has changed since you opened it. Refresh and try again.", 412);
+  }
+}
 
 function httpStatus(error: unknown): number {
   if (error instanceof HttpException) return error.getStatus();
@@ -62,12 +67,15 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const detail = invalidDto
       ? "One or more request fields are invalid or unknown."
       : title;
+    const taskConflict = error instanceof TaskVersionConflict;
     const problem: ProblemDetails = {
-      type: "/problems/" + code.toLowerCase().replaceAll("_", "-"),
+      type: taskConflict
+        ? "/problems/task-version-conflict"
+        : "/problems/" + code.toLowerCase().replaceAll("_", "-"),
       title,
       status,
-      code,
-      detail,
+      code: taskConflict ? "TASK_VERSION_CONFLICT" : code,
+      detail: taskConflict ? error.message : detail,
       requestId: String(res.getHeader(requestIdHeader)),
     };
     res.status(status).type("application/problem+json").json(problem);

@@ -1,4 +1,8 @@
 import {
+  applyDecorators,
+  Delete,
+  HttpCode,
+  Patch,
   Body,
   Controller,
   Get,
@@ -10,6 +14,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
+  ApiResponse,
   ApiTags,
   ApiCookieAuth,
   ApiCreatedResponse,
@@ -29,11 +34,37 @@ import { AuthService } from "../auth/auth.service";
 import { AuthWriteGuard } from "../auth/auth-write.guard";
 import { problemResponse, requestIdResponseHeaders } from "../http/openapi";
 import { TasksService } from "./tasks.service";
-import { CreateTaskDto, TaskDetail } from "./tasks.dto";
+import { CreateTaskDto, UpdateTaskDto, TaskDetail } from "./tasks.dto";
+import { requestIdHeader } from "../http/request-log";
 const headers = {
   ...requestIdResponseHeaders,
   ETag: { description: "Quoted task version", schema: { type: "string" } },
 };
+function ConditionalWrite() {
+  return applyDecorators(
+    UseGuards(AuthWriteGuard),
+    Header("Cache-Control", "no-store"),
+    ApiHeader({ name: csrfHeader, required: true }),
+    ApiHeader({
+      name: "If-Match",
+      required: true,
+      description: 'Quoted current task version, for example "1".',
+    }),
+    ApiBadRequestResponse(
+      problemResponse("Invalid fields or malformed version."),
+    ),
+    ApiForbiddenResponse(
+      problemResponse("Insufficient project permission or session proof."),
+    ),
+    ApiConflictResponse(problemResponse("Task or project is archived.")),
+    ApiResponse({
+      status: 412,
+      ...problemResponse("TASK_VERSION_CONFLICT. Refresh the task and retry."),
+    }),
+    ApiResponse({ status: 428, ...problemResponse("If-Match is required.") }),
+    ApiTooManyRequestsResponse(problemResponse("Rate limit reached.")),
+  );
+}
 @ApiTags("Tasks")
 @ApiCookieAuth()
 @ApiUnauthorizedResponse(problemResponse("A current session is required."))
@@ -77,6 +108,43 @@ export class TasksController {
     res.location("/api/v1/tasks/" + task.id);
     res.setHeader("ETag", '"' + task.version + '"');
     return task;
+  }
+  @Patch("tasks/:tid")
+  @ConditionalWrite()
+  @ApiOkResponse({ type: TaskDetail, headers })
+  async update(
+    @Req() req: Request,
+    @Param("tid") id: string,
+    @Body() dto: UpdateTaskDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const task = await this.tasks.mutate(
+      await this.actor(req),
+      id,
+      req.get("If-Match"),
+      dto,
+      String(res.getHeader(requestIdHeader)),
+    );
+    res.setHeader("ETag", '"' + task.version + '"');
+    return task;
+  }
+  @Delete("tasks/:tid")
+  @ConditionalWrite()
+  @HttpCode(204)
+  @ApiResponse({ status: 204, description: "Task deleted.", headers })
+  async remove(
+    @Req() req: Request,
+    @Param("tid") id: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const task = await this.tasks.mutate(
+      await this.actor(req),
+      id,
+      req.get("If-Match"),
+      null,
+      String(res.getHeader(requestIdHeader)),
+    );
+    res.setHeader("ETag", '"' + task.version + '"');
   }
   @Get("tasks/:tid")
   @Header("Cache-Control", "no-store")
