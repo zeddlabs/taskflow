@@ -254,6 +254,7 @@ model Task {
   @@unique([workspaceId, id])
   @@unique([projectId, number])
   @@index([projectId, statusId, sortKey, id])
+  @@index([projectId, updatedAt, id])
   @@index([workspaceId, assigneeId, dueDate])
   @@index([workspaceId, updatedAt, id])
   @@map("tasks")

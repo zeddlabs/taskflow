@@ -7,6 +7,7 @@ import {
   Controller,
   Get,
   Header,
+  Query,
   Param,
   Post,
   Req,
@@ -36,6 +37,8 @@ import { problemResponse, requestIdResponseHeaders } from "../http/openapi";
 import { TasksService } from "./tasks.service";
 import { CreateTaskDto, UpdateTaskDto, TaskDetail } from "./tasks.dto";
 import { requestIdHeader } from "../http/request-log";
+import { TaskListService } from "./task-list.service";
+import { TaskListQuery, TaskPage } from "./task-list.dto";
 const headers = {
   ...requestIdResponseHeaders,
   ETag: { description: "Quoted task version", schema: { type: "string" } },
@@ -73,6 +76,7 @@ function ConditionalWrite() {
 export class TasksController {
   constructor(
     private readonly tasks: TasksService,
+    private readonly taskList: TaskListService,
     private readonly auth: AuthService,
   ) {}
   private async actor(req: Request) {
@@ -81,6 +85,19 @@ export class TasksController {
         parse(req.headers.cookie ?? "")[accessCookie],
       )
     ).user.id;
+  }
+  @Get("projects/:pid/tasks")
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({ type: TaskPage, headers: requestIdResponseHeaders })
+  @ApiBadRequestResponse(
+    problemResponse("Invalid filters, ordering or cursor."),
+  )
+  async list(
+    @Req() req: Request,
+    @Param("pid") pid: string,
+    @Query() query: TaskListQuery,
+  ) {
+    return this.taskList.list(await this.actor(req), pid, query);
   }
   @Post("projects/:pid/tasks")
   @UseGuards(AuthWriteGuard)

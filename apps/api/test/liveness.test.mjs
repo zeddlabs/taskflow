@@ -55,6 +55,31 @@ test("the built API exposes process liveness under /api/v1", async (t) => {
         "#/components/schemas/ProblemDetails",
       );
   }
+  const taskList = paths["/api/v1/projects/{pid}/tasks"].get;
+  assert.deepEqual(taskList.security, [{ cookie: [] }]);
+  assert.equal(
+    taskList.responses["200"].content["application/json"].schema.$ref,
+    "#/components/schemas/TaskPage",
+  );
+  assert.deepEqual(
+    taskList.parameters
+      .filter((p) => p.in === "query")
+      .map((p) => p.name)
+      .sort(),
+    [
+      "assigneeId",
+      "cursor",
+      "dueFrom",
+      "dueTo",
+      "limit",
+      "priority",
+      "q",
+      "sort",
+      "statusId",
+    ],
+  );
+  for (const code of ["400", "401", "404"])
+    assert.ok(taskList.responses[code].content["application/problem+json"]);
   const createWorkspace = paths["/api/v1/workspaces"].post;
   assert.deepEqual(createWorkspace.security, [{ cookie: [] }]);
   assert.ok(
