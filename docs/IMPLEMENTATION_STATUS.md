@@ -6,8 +6,8 @@
 
 - [#57 Persist tenant-scoped tasks and allocate project numbers atomically](https://github.com/zeddlabs/taskflow/issues/57) — [DONE](https://github.com/zeddlabs/taskflow/pull/65). Depends on #41, #42.
 - [#58 Create and read authorized tasks with creation activity](https://github.com/zeddlabs/taskflow/issues/58) — [DONE](https://github.com/zeddlabs/taskflow/pull/66). Depends on #57.
-- [#59 Apply conditional task edits and soft deletion with activity and audit](https://github.com/zeddlabs/taskflow/issues/59) — IN_PROGRESS. Depends on #58.
-- [#60 List and search visible project tasks with stable cursors](https://github.com/zeddlabs/taskflow/issues/60) — TODO. Depends on #58.
+- [#59 Apply conditional task edits and soft deletion with activity and audit](https://github.com/zeddlabs/taskflow/issues/59) — [DONE](https://github.com/zeddlabs/taskflow/pull/67). Depends on #58.
+- [#60 List and search visible project tasks with stable cursors](https://github.com/zeddlabs/taskflow/issues/60) — IN_PROGRESS. Depends on #58.
 - [#61 Implement task comments and task-scoped activity reads](https://github.com/zeddlabs/taskflow/issues/61) — TODO. Depends on #58, #59.
 - [#62 Build project task list, filters and task creation](https://github.com/zeddlabs/taskflow/issues/62) — TODO. Depends on #58, #60.
 - [#63 Build task detail, editing, conflict recovery and discussion](https://github.com/zeddlabs/taskflow/issues/63) — TODO. Depends on #59, #61, #62.
@@ -20,6 +20,10 @@ Issue #58 adds project-scoped creation and authorized task detail reads. Creatio
 Local checks for #58 passed eight migrations and seed, API lint/typecheck/build, smoke and eight HTTP contracts, twelve database tests, thirty-seven API integration tests, the web production build and fifteen Chromium regressions. Six concurrent authenticated creates committed distinct numbers and matching events. A rejected activity insert rolled back both the task and the counter.
 
 Issue #59 adds conditional PATCH and DELETE on `/api/v1/tasks/:tid`. Send the quoted version from the last ETag in `If-Match`. A missing header returns 428. A stale version returns 412 with `TASK_VERSION_CONFLICT`. On success, PATCH returns the updated task and DELETE returns 204. Both return the new ETag. Task edits and their activity commit together. Project managers can soft-delete a task, which also records the request ID in the audit log and hides the task from subsequent reads.
+
+Issue #60 exposes `GET /api/v1/projects/:pid/tasks`. Use `q` for a case-insensitive literal title substring or an exact task key. Combine `statusId`, `priority`, `assigneeId`, and inclusive `dueFrom` / `dueTo` timestamps with explicit time zones. The default order is `updatedAt_desc`; both `updatedAt` and `number` accept `_asc` and `_desc`. Pages contain up to `limit` active tasks (default 25, maximum 100) plus `pageInfo`. Pass `nextCursor` as `cursor` with the same filters and order. Each page reads current authorized data. Edits between requests can move a task in update-time order.
+
+On disposable PostgreSQL with 5,000 synthetic tasks, `EXPLAIN (ANALYZE, BUFFERS)` used the new project/update-time/ID index for the default first page. It returned 26 rows (25 plus lookahead) with five shared buffer hits.
 
 ## M1 — Tenant Core
 

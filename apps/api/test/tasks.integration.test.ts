@@ -189,6 +189,140 @@ test("creation validates user fields, assignment, dates and same-project status"
   });
   expect(task.completedAt).toEqual(expect.any(String));
 });
+const list = (user: Session, query: object = {}, project = pid) =>
+  request(base)
+    .get("/api/v1/projects/" + project + "/tasks")
+    .set(headers(user))
+    .query(query);
+
+test("list keysets survive a hidden boundary and preserve ties in both directions", async () => {
+  const status = (
+    await pool.query(
+      'SELECT id FROM project_statuses WHERE "projectId"=$1 LIMIT 1',
+      [pid],
+    )
+  ).rows[0].id;
+  const prefix = randomUUID();
+  await pool.query(
+    'INSERT INTO tasks (id,"workspaceId","projectId","statusId",number,title,"reporterId","updatedAt") SELECT $1::text || n,$2,$3,$4,n,\'Review\', $5, TIMESTAMP \'2026-12-01\' FROM generate_series(1,4) AS n',
+    [prefix, wid, pid, status, owner.profile.id],
+  );
+  for (const sort of [
+    "updatedAt_desc",
+    "updatedAt_asc",
+    "number_desc",
+    "number_asc",
+  ]) {
+    const a = await list(owner, { limit: 2, sort }).expect(200);
+    expect(a.body.pageInfo.hasNextPage).toBe(true);
+    const b = await list(owner, {
+      limit: 2,
+      sort,
+      cursor: a.body.pageInfo.nextCursor,
+    }).expect(200);
+    expect(b.body.pageInfo).toEqual({ nextCursor: null, hasNextPage: false });
+    expect([...a.body.data, ...b.body.data].map((t) => t.number)).toEqual(
+      sort.endsWith("asc") ? [1, 2, 3, 4] : [4, 3, 2, 1],
+    );
+  }
+  const first = await list(owner, { limit: 2 }).expect(200);
+  const cursor = first.body.pageInfo.nextCursor;
+  await pool.query('UPDATE tasks SET "archivedAt"=now() WHERE id=$1', [
+    first.body.data[1].id,
+  ]);
+  const second = await list(owner, { cursor }).expect(200);
+  expect(second.body.data.map((t: { number: number }) => t.number)).toEqual([
+    2, 1,
+  ]);
+  for (const query of [
+    { limit: 101 },
+    { limit: 0 },
+    { sort: "title" },
+    { q: "" },
+    { priority: "unknown" },
+    { dueFrom: "invalid" },
+    { dueFrom: "2027-01-01T00:00:00Z", dueTo: "2026-01-01T00:00:00Z" },
+    { unknown: "field" },
+    { cursor: cursor + "z" },
+    { cursor, q: "Review" },
+    { cursor, sort: "updatedAt_asc" },
+  ])
+    await list(owner, query).expect(400);
+  await list(owner, { cursor }, other).expect(400);
+});
+test("search and combined filters return only matching active tasks in the requested project", async () => {
+  const date = "2027-01-01T12:00:00.000Z";
+  const task = (
+    await create(owner, {
+      title: "Check 100%_coverage",
+      priority: "HIGH",
+      dueDate: date,
+      assigneeId: owner.profile.id,
+    }).expect(201)
+  ).body;
+  await create(owner, { title: "Check 100xxcoverage" }).expect(201);
+  await create(owner, { title: "Check 100%_coverage" }, other).expect(201);
+  const hidden = (
+    await create(owner, { title: "Check 100%_coverage" }).expect(201)
+  ).body;
+  await pool.query('UPDATE tasks SET "deletedAt"=now() WHERE id=$1', [
+    hidden.id,
+  ]);
+  for (const query of [
+    { q: "ops-1" },
+    { q: "%_" },
+    {
+      q: "cHeCk",
+      statusId: task.statusId,
+      assigneeId: owner.profile.id,
+      priority: "HIGH",
+      dueFrom: date,
+      dueTo: date,
+    },
+  ]) {
+    const result = await list(owner, query).expect(200);
+    expect(result.body.data).toHaveLength(1);
+    expect(result.body.data[0]).toMatchObject({
+      id: task.id,
+      key: "OPS-1",
+      version: 1,
+    });
+  }
+  for (const query of [
+    { q: "WEB-1" },
+    { q: "OPS-10" },
+    { priority: "LOW" },
+    { assigneeId: outsider.profile.id },
+    { dueTo: "2027-01-01T00:00:00Z" },
+  ]) {
+    expect((await list(owner, query).expect(200)).body).toEqual({
+      data: [],
+      pageInfo: { hasNextPage: false, nextCursor: null },
+    });
+  }
+});
+test("task collection rechecks private and cross-tenant access on every page", async () => {
+  await request(base)
+    .get("/api/v1/projects/" + pid + "/tasks")
+    .expect(401);
+  await list(outsider).expect(404);
+  await list(member).expect(404);
+  await pool.query(
+    'INSERT INTO project_members (id,"workspaceId","projectId","userId",role) VALUES ($1,$2,$3,$4,$5)',
+    [randomUUID(), wid, pid, member.profile.id, "VIEWER"],
+  );
+  await create(owner).expect(201);
+  await create(owner).expect(201);
+  const cursor = (await list(member, { limit: 1 }).expect(200)).body.pageInfo
+    .nextCursor;
+  await list(owner, { cursor }).expect(400);
+  await pool.query(
+    'DELETE FROM workspace_members WHERE "workspaceId"=$1 AND "userId"=$2',
+    [wid, member.profile.id],
+  );
+  await list(member, { cursor }).expect(404);
+});
+
 test("a rejected creation event rolls back both the task and its project counter", async () => {
   // A disposable-database fault confined to this test workspace.
   const constraint = "test_activity_" + randomUUID().replaceAll("-", "");

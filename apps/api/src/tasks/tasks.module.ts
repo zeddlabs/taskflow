@@ -3,9 +3,10 @@ import { DatabaseModule } from "../database.module";
 import { AuthModule } from "../auth/auth.module";
 import { TasksService } from "./tasks.service";
 import { TasksController } from "./tasks.controller";
+import { TaskListService } from "./task-list.service";
 @Module({
   imports: [DatabaseModule, AuthModule],
   controllers: [TasksController],
-  providers: [TasksService],
+  providers: [TasksService, TaskListService],
 })
 export class TasksModule {}
